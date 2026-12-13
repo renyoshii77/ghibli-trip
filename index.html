@@ -84,10 +84,24 @@ function albumLarge(c,g,images,ps,premium,bg,ink){
  const illustrated=premium&&$('layout39').value==='storybook',forest=illustrated&&$('frame36').value==='forest';
  const gap=14,w=illustrated?1060:1120,left=(1200-w)/2,layout=albumRows(images,w,gap);
  const note=$('note38').value.trim(),meta=[s.date||ps[0].date,s.people.map(p=>p.name).filter(Boolean).join(' ＆ ')].filter(Boolean).join('　');
- const artH=illustrated?1200*premium.height/premium.width:0;
- const top=forest?465:illustrated?Math.round(artH*.91):155;
+ // Panoramic art bands. Each pair identifies the upper and lower scene
+ // by its left edge, vertical center and width in the original illustration.
+ const bands={
+  flower:[[0,.245,1],[0,.61,1]],
+  bath:[[.42,.274,.58],[0,.47,1]],
+  woods:[[0,.283,.77],[.54,.676,.46]],
+  sky:[[0,.231,1],[0,.738,1]],
+  howl:[[0,.216,1],[0,.744,1]],
+  sea:[[0,.213,1],[0,.697,1]],
+  nausicaa:[[0,.276,.7],[.41,.483,.59]],
+  cat:[[0,.208,1],[0,.56,1]],
+  arrietty:[[0,.245,.73],[.54,.584,.46]],
+  porco:[[.52,.231,.48],[0,.384,.82]]
+ };
+ const theme=$('frame36').value,panorama=illustrated&&!forest;
+ const top=forest?465:panorama?490:155;
  const captions=(meta?52:0)+(note?58:0),end=top+layout.total;
- const H=Math.ceil(end+captions+(forest?415:65)),scale=Math.min(1.8,3950/H);
+ const H=Math.ceil(end+captions+(forest?415:panorama?435:65)),scale=Math.min(1.8,3950/H);
  c.width=Math.round(1200*scale);c.height=Math.round(H*scale);g.scale(scale,scale);
  g.fillStyle=bg;g.fillRect(0,0,1200,H);
  if(forest){
@@ -95,10 +109,19 @@ function albumLarge(c,g,images,ps,premium,bg,ink){
  g.drawImage(premium,0,0,sw,t,0,0,1200,451);
  g.drawImage(premium,0,t,sw,b-t,0,450,1200,H-839);
  g.drawImage(premium,0,b,sw,sh-b,0,H-390,1200,390)
- }else if(illustrated){g.drawImage(premium,0,0,1200,artH)}
+ }else if(panorama){
+ const pair=bands[theme]||[[0,.25,1],[0,.75,1]];
+ function band([x,cy,fraction],y,h){
+ const sw=premium.width*fraction,sh=sw*h/1200;
+ const sy=Math.max(0,Math.min(premium.height-sh,premium.height*cy-sh/2));
+ g.drawImage(premium,premium.width*x,sy,sw,sh,0,y,1200,h)
+ }
+ band(pair[0],0,370);band(pair[1],H-405,405);
+ g.fillStyle='#b79556';g.fillRect(0,370,1200,5);g.fillRect(0,H-410,1200,5);
+ }
  const title=$('title38').value.trim()||'森の思い出';
  g.textAlign='center';g.font='bold 46px serif';
- if(illustrated){
+ if(panorama){g.fillStyle='#274335';g.fillText(title,600,441,1080)}else if(illustrated){
  const width=Math.min(forest?540:880,g.measureText(title).width+88);
  g.fillStyle='#fff8e7ed';g.strokeStyle='#a58a52';g.lineWidth=3;
  g.beginPath();g.roundRect(600-width/2,38,width,84,28);g.fill();g.stroke();
@@ -123,7 +146,7 @@ document.addEventListener('click',async e=>{
 function photo36(i){
 if(!s.photos.length)return;
 let chosen=new Set(Array.isArray(i)?i.filter(j=>s.photos[j]).slice(0,6):Number.isInteger(i)&&s.photos[i]?[i]:[]),revision=0,ready=null,variant=0,edits={},selected=0,hit=[],drag=null,frame42=0,scene42=null,cache42=new Map(),forest42=null,themes43=null;
-modal('思い出の写真カード',`<p class="small">写真は最大6枚。1枚だけ選ぶと、写真全体をいちばん大きく保存できます。</p><div id="pick38" class="pick38">${s.photos.map((p,j)=>`<button type="button" data-pick38="${j}" aria-pressed="false"><img src="${E(p.src)}" alt="写真 ${j+1}"><span></span></button>`).join('')}</div><p id="count38"></p><label>デザイン<select id="frame36"><option value="forest">トトロの森</option><option value="flower">魔女の宅急便</option><option value="bath">千と千尋の神隠し</option><option value="howl">ハウルの動く城</option><option value="cat">猫の恩返し</option><option value="sky">天空の城ラピュタ</option><option value="woods">もののけの森</option><option value="sea">崖の上のポニョ</option><option value="nausicaa">風の谷のナウシカ</option><option value="arrietty">借りぐらしのアリエッティ</option><option value="porco">紅の豚</option></select></label><label><input type="checkbox" id="characters40" checked> キャラクターを表示</label><label>写真の配置<select id="layout39"><option value="storybook">絵本風（イラスト＋大きな写真）</option><option value="large">写真を大きく（シンプル）</option><option value="scrap">スクラップブック（斜め・重ね）</option><option value="grid">きれいに整列</option></select></label><label>タイトル<input id="title38" maxlength="30" value="森の小さな旅の栞"></label><label>ひとこと<input id="note38" maxlength="50" placeholder="思い出のメッセージ"></label><div id="edit42" style="display:grid;gap:8px"><button id="shuffle42" type="button">別の構図を作る</button><label>編集する写真<select id="which42"></select></label><label>大きさ<input id="scale42" type="range" min="65" max="135" value="100"></label><label>角度<input id="angle42" type="range" min="-25" max="25" value="0"></label><button id="reset42" type="button">配置を元に戻す</button><p class="small">指1本で移動、指2本で拡大・縮小・回転（水彩イラスト表示時）。</p></div><p id="themeHint734" role="status" style="text-align:center;margin:12px 0 0;color:#36503b;font-size:14px"></p><canvas tabindex="0" role="button" aria-label="次の背景に切り替える" style="cursor:pointer" id="pc36" class="photo36canvas" width="1200" height="1500"></canvas><button id="dl36" class="primary" style="width:100%" disabled>写真アプリに保存・共有</button><p id="help38" class="small">iPhoneでは共有メニューから「画像を保存」を選択してください。</p><div id="fallback38"></div>`);
+modal('思い出の写真カード',`<p class="small">写真は最大6枚。1枚だけ選ぶと、写真全体をいちばん大きく保存できます。</p><div id="pick38" class="pick38">${s.photos.map((p,j)=>`<button type="button" data-pick38="${j}" aria-pressed="false"><img src="${E(p.src)}" alt="写真 ${j+1}"><span></span></button>`).join('')}</div><p id="count38"></p><label>デザイン<select id="frame36"><option value="forest">トトロの森</option><option value="flower">魔女の宅急便</option><option value="bath">千と千尋の神隠し</option><option value="howl">ハウルの動く城</option><option value="cat">猫の恩返し</option><option value="sky">天空の城ラピュタ</option><option value="woods">もののけの森</option><option value="sea">崖の上のポニョ</option><option value="nausicaa">風の谷のナウシカ</option><option value="arrietty">借りぐらしのアリエッティ</option><option value="porco">紅の豚</option></select></label><label><input type="checkbox" id="characters40" checked> キャラクターを表示</label><label>写真の配置<select id="layout39"><option value="storybook">絵本風（上下にイラスト・中央に写真）</option><option value="large">写真を大きく（シンプル）</option><option value="scrap">スクラップブック（斜め・重ね）</option><option value="grid">きれいに整列</option></select></label><label>タイトル<input id="title38" maxlength="30" value="森の小さな旅の栞"></label><label>ひとこと<input id="note38" maxlength="50" placeholder="思い出のメッセージ"></label><div id="edit42" style="display:grid;gap:8px"><button id="shuffle42" type="button">別の構図を作る</button><label>編集する写真<select id="which42"></select></label><label>大きさ<input id="scale42" type="range" min="65" max="135" value="100"></label><label>角度<input id="angle42" type="range" min="-25" max="25" value="0"></label><button id="reset42" type="button">配置を元に戻す</button><p class="small">指1本で移動、指2本で拡大・縮小・回転（水彩イラスト表示時）。</p></div><p id="themeHint734" role="status" style="text-align:center;margin:12px 0 0;color:#36503b;font-size:14px"></p><canvas tabindex="0" role="button" aria-label="次の背景に切り替える" style="cursor:pointer" id="pc36" class="photo36canvas" width="1200" height="1500"></canvas><button id="dl36" class="primary" style="width:100%" disabled>写真アプリに保存・共有</button><p id="help38" class="small">iPhoneでは共有メニューから「画像を保存」を選択してください。</p><div id="fallback38"></div>`);
 const c=$('pc36'),g=c.getContext('2d'),saveButton=$('dl36');
 function load(src){if(!cache42.has(src)){let promise=new Promise((resolve,reject)=>{let im=new Image;im.onload=()=>resolve(im);im.onerror=reject;im.src=src});cache42.set(src,promise);promise.catch(()=>cache42.delete(src))}return cache42.get(src)}
 function art(markup,view='0 0 130 140'){return load('data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+view+'" width="260" height="280">'+markup+'</svg>'))}
