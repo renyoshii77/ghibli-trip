@@ -115,40 +115,74 @@ function albumRows(images,width,gap){
 function albumDraw(g,layout,x,y,gap){
  for(const row of layout.rows){let left=x;for(const im of row.pics){const w=row.h*im.width/im.height;g.drawImage(im,left,y,w,row.h);left+=w+gap}y+=row.h+gap}
 }
-function albumLarge(c,g,images,ps,premium,bg,ink){
- const illustrated=premium&&$('layout39').value==='storybook',forest=illustrated&&$('frame36').value==='forest';
- const gap=14,w=illustrated?1060:1120,left=(1200-w)/2,layout=albumRows(images,w,gap);
- const note=$('note38').value.trim(),meta=[s.date||ps[0].date,s.people.map(p=>p.name).filter(Boolean).join(' ＆ ')].filter(Boolean).join('　');
- // Independent scene windows in source coordinates normalized to a 1200 × 800 illustration.
+function storyWide(c,g,images,premium,bg,ink,title,meta,note){
  const scenes={"flower":[[0,0,1200,270],[0,275,1200,525]],"bath":[[710,0,490,203],[0,152,1200,590]],"woods":[[0,0,912,448],[701,443,499,305]],"sky":[[708,0,492,193],[0,336,1200,464]],"howl":[[0,0,1200,398],[0,406,1200,394]],"sea":[[0,0,1200,300],[0,320,1200,480]],"nausicaa":[[0,0,1200,390],[600,487,600,300]],"cat":[[35,0,1115,225],[0,217,1200,583]],"arrietty":[[0,0,750,400],[752,125,448,260]],"porco":[[683,0,517,208],[0,75,1200,540]]};
- const theme=$('frame36').value,panorama=illustrated&&!forest;
- const pair=scenes[theme]||[[0,0,1200,200],[0,200,1200,600]];
- const heightOf=([,,w,h])=>Math.round(1200*h/w);
- const upper=heightOf(pair[0]),lower=heightOf(pair[1]);
- const top=forest?465:panorama?upper+120:155;
+ const W=2560,H=1440,gap=16,band=268,room=H-2*band-48;
+ c.width=W;c.height=H;
+ g.fillStyle=bg;g.fillRect(0,0,W,H);
+ const theme=$('frame36').value;
+ const pair=theme==='forest'?[[0,0,1200,245],[0,566,1200,234]]:scenes[theme];
+ function ribbon(bottom){
+  const y=bottom?H-band:0;
+  let width=0;
+  if(premium&&pair){
+   const [x,v,w,h]=pair[+bottom],sx=premium.width/1200,sy=premium.height/800;
+   width=band*w*sx/(h*sy);
+   g.drawImage(premium,x*sx,v*sy,w*sx,h*sy,bottom?W-width:0,y,width,band);
+  }
+  const center=(W+(bottom?-width:width))/2,available=W-width-96;
+  g.fillStyle='#b39559';g.fillRect(0,bottom?y:y+band-4,W,4);
+  g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle=ink;
+  if(!bottom){
+   g.font='bold 74px serif';g.fillText(title,center,band/2,available);
+  }else{
+   const lines=[note,meta].filter(Boolean);
+   lines.forEach((line,i)=>{
+    g.font=line===note?'54px serif':'44px sans-serif';
+    g.fillText(line,center,y+band/2+(i-(lines.length-1)/2)*78,available);
+   });
+  }
+ }
+ ribbon(false);ribbon(true);
+ // Compare row breaks by usable photo area while keeping smaller photos legible.
+ let best,score=-1;
+ function pack(start,rows){
+  if(start===images.length){
+   const scale=Math.min(1,(room-gap*(rows.length-1))/rows.reduce((n,r)=>n+r.h,0));
+   const areas=rows.flatMap(r=>r.pics.map(im=>(r.h*scale)**2*im.width/im.height));
+   const value=areas.reduce((n,a)=>n+Math.sqrt(a),0)+Math.sqrt(Math.min(...areas));
+   if(value>score){score=value;best={rows,scale}}
+   return;
+  }
+  for(let end=start+1;end<=images.length;end++){
+   const pics=images.slice(start,end);
+   const h=(W-80-gap*(pics.length-1))/pics.reduce((n,p)=>n+p.width/p.height,0);
+   pack(end,[...rows,{pics,h}]);
+  }
+ }
+ pack(0,[]);
+ const rows=best.rows.map(r=>({...r,h:r.h*best.scale}));
+ let y=(H-rows.reduce((n,r)=>n+r.h,0)-gap*(rows.length-1))/2;
+ g.fillStyle='#fffaf0';
+ for(const row of rows){
+  const w=row.pics.reduce((n,p)=>n+row.h*p.width/p.height,0)+gap*(row.pics.length-1);
+  const x=(W-w)/2;
+  g.fillRect(x-8,y-8,w+16,row.h+16);
+  albumDraw(g,{rows:[row]},x,y,gap);
+  y+=row.h+gap;
+ }
+}
+function albumLarge(c,g,images,ps,premium,bg,ink){
+ const note=$('note38').value.trim(),meta=[s.date||ps[0].date,s.people.map(p=>p.name).filter(Boolean).join(' ＆ ')].filter(Boolean).join('　');
+ const title=$('title38').value.trim()||'森の思い出';
+ if($('layout39').value==='storybook')return storyWide(c,g,images,premium,bg,ink,title,meta,note);
+ const gap=14,w=1120,left=40,layout=albumRows(images,w,gap),top=155;
  const captions=(meta?52:0)+(note?58:0),end=top+layout.total;
- const H=Math.ceil(end+captions+(forest?415:panorama?lower+30:65)),scale=Math.min(1.8,3950/H);
+ const H=Math.ceil(end+captions+65),scale=Math.min(1.8,3950/H);
  c.width=Math.round(1200*scale);c.height=Math.round(H*scale);g.scale(scale,scale);
  g.fillStyle=bg;g.fillRect(0,0,1200,H);
- if(forest){
- const sw=premium.width,sh=premium.height,t=sh*.30,b=sh*.74;
- g.drawImage(premium,0,0,sw,t,0,0,1200,451);
- g.drawImage(premium,0,t,sw,b-t,0,450,1200,H-839);
- g.drawImage(premium,0,b,sw,sh-b,0,H-390,1200,390)
- }else if(panorama){
- const sx=premium.width/1200,sy=premium.height/800;
- function band([x,y,w,h],dy,dh){g.drawImage(premium,x*sx,y*sy,w*sx,h*sy,0,dy,1200,dh)}
- band(pair[0],0,upper);band(pair[1],H-lower,lower);
- g.fillStyle='#b79556';g.fillRect(0,upper,1200,5);g.fillRect(0,H-lower-5,1200,5);
- }
- const title=$('title38').value.trim()||'森の思い出';
- g.textAlign='center';g.font='bold 46px serif';
- if(panorama){g.fillStyle='#274335';g.fillText(title,600,upper+71,1080)}else if(illustrated){
- const width=Math.min(forest?540:880,g.measureText(title).width+88);
- g.fillStyle='#fff8e7ed';g.strokeStyle='#a58a52';g.lineWidth=3;
- g.beginPath();g.roundRect(600-width/2,38,width,84,28);g.fill();g.stroke();
- g.fillStyle='#254534';g.fillText(title,600,96,width-48)
- }else{g.fillStyle=ink;g.fillText(title,600,103,1080)}
+ g.textAlign='center';g.font='bold 46px serif';g.fillStyle=ink;g.fillText(title,600,103,1080);
  g.save();g.shadowColor='#17271966';g.shadowBlur=26;g.shadowOffsetY=9;
  g.fillStyle='#fffaf0';g.fillRect(left-16,top-16,w+32,layout.total+captions+32);g.restore();
  albumDraw(g,layout,left,top,gap);let y=end;g.fillStyle='#254534';
@@ -168,7 +202,7 @@ document.addEventListener('click',async e=>{
 function photo36(i){
 if(!s.photos.length)return;
 let chosen=new Set(Array.isArray(i)?i.filter(j=>s.photos[j]).slice(0,6):Number.isInteger(i)&&s.photos[i]?[i]:[]),revision=0,ready=null,variant=0,edits={},selected=0,hit=[],drag=null,frame42=0,scene42=null,cache42=new Map(),forest42=null,themes43=null;
-modal('思い出の写真カード',`<p class="small">写真は最大6枚。1枚だけ選ぶと、写真全体をいちばん大きく保存できます。</p><div id="pick38" class="pick38">${s.photos.map((p,j)=>`<button type="button" data-pick38="${j}" aria-pressed="false"><img src="${E(p.src)}" alt="写真 ${j+1}"><span></span></button>`).join('')}</div><p id="count38"></p><label>デザイン<select id="frame36"><option value="forest">トトロの森</option><option value="flower">魔女の宅急便</option><option value="bath">千と千尋の神隠し</option><option value="howl">ハウルの動く城</option><option value="cat">猫の恩返し</option><option value="sky">天空の城ラピュタ</option><option value="woods">もののけの森</option><option value="sea">崖の上のポニョ</option><option value="nausicaa">風の谷のナウシカ</option><option value="arrietty">借りぐらしのアリエッティ</option><option value="porco">紅の豚</option></select></label><label><input type="checkbox" id="characters40" checked> キャラクターを表示</label><label>写真の配置<select id="layout39"><option value="storybook">絵本風（上下にイラスト・中央に写真）</option><option value="large">写真を大きく（シンプル）</option><option value="scrap">スクラップブック（斜め・重ね）</option><option value="grid">きれいに整列</option></select></label><label>タイトル<input id="title38" maxlength="30" value="森の小さな旅の栞"></label><label>ひとこと<input id="note38" maxlength="50" placeholder="思い出のメッセージ"></label><div id="edit42" style="display:grid;gap:8px"><button id="shuffle42" type="button">別の構図を作る</button><label>編集する写真<select id="which42"></select></label><label>大きさ<input id="scale42" type="range" min="65" max="135" value="100"></label><label>角度<input id="angle42" type="range" min="-25" max="25" value="0"></label><button id="reset42" type="button">配置を元に戻す</button><p class="small">指1本で移動、指2本で拡大・縮小・回転（水彩イラスト表示時）。</p></div><p id="themeHint734" role="status" style="text-align:center;margin:12px 0 0;color:#36503b;font-size:14px"></p><canvas tabindex="0" role="button" aria-label="次の背景に切り替える" style="cursor:pointer" id="pc36" class="photo36canvas" width="1200" height="1500"></canvas><button id="dl36" class="primary" style="width:100%" disabled>写真アプリに保存・共有</button><p id="help38" class="small">iPhoneでは共有メニューから「画像を保存」を選択してください。</p><div id="fallback38"></div>`);
+modal('思い出の写真カード',`<p class="small">写真は最大6枚。1枚だけ選ぶと、写真全体をいちばん大きく保存できます。</p><div id="pick38" class="pick38">${s.photos.map((p,j)=>`<button type="button" data-pick38="${j}" aria-pressed="false"><img src="${E(p.src)}" alt="写真 ${j+1}"><span></span></button>`).join('')}</div><p id="count38"></p><label>デザイン<select id="frame36"><option value="forest">トトロの森</option><option value="flower">魔女の宅急便</option><option value="bath">千と千尋の神隠し</option><option value="howl">ハウルの動く城</option><option value="cat">猫の恩返し</option><option value="sky">天空の城ラピュタ</option><option value="woods">もののけの森</option><option value="sea">崖の上のポニョ</option><option value="nausicaa">風の谷のナウシカ</option><option value="arrietty">借りぐらしのアリエッティ</option><option value="porco">紅の豚</option></select></label><label><input type="checkbox" id="characters40" checked> キャラクターを表示</label><label>写真の配置<select id="layout39"><option value="storybook">絵本風（横長16:9・上下にイラスト）</option><option value="large">写真を大きく（シンプル）</option><option value="scrap">スクラップブック（斜め・重ね）</option><option value="grid">きれいに整列</option></select></label><label>タイトル<input id="title38" maxlength="30" value="森の小さな旅の栞"></label><label>ひとこと<input id="note38" maxlength="50" placeholder="思い出のメッセージ"></label><div id="edit42" style="display:grid;gap:8px"><button id="shuffle42" type="button">別の構図を作る</button><label>編集する写真<select id="which42"></select></label><label>大きさ<input id="scale42" type="range" min="65" max="135" value="100"></label><label>角度<input id="angle42" type="range" min="-25" max="25" value="0"></label><button id="reset42" type="button">配置を元に戻す</button><p class="small">指1本で移動、指2本で拡大・縮小・回転（水彩イラスト表示時）。</p></div><p id="themeHint734" role="status" style="text-align:center;margin:12px 0 0;color:#36503b;font-size:14px"></p><canvas tabindex="0" role="button" aria-label="次の背景に切り替える" style="cursor:pointer" id="pc36" class="photo36canvas" width="1200" height="1500"></canvas><button id="dl36" class="primary" style="width:100%" disabled>写真アプリに保存・共有</button><p id="help38" class="small">iPhoneでは共有メニューから「画像を保存」を選択してください。</p><div id="fallback38"></div>`);
 const c=$('pc36'),g=c.getContext('2d'),saveButton=$('dl36');
 function load(src){if(!cache42.has(src)){let promise=new Promise((resolve,reject)=>{let im=new Image;im.onload=()=>resolve(im);im.onerror=reject;im.src=src});cache42.set(src,promise);promise.catch(()=>cache42.delete(src))}return cache42.get(src)}
 function art(markup,view='0 0 130 140'){return load('data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+view+'" width="260" height="280">'+markup+'</svg>'))}
