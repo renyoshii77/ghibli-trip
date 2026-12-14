@@ -116,31 +116,41 @@ function albumDraw(g,layout,x,y,gap){
  for(const row of layout.rows){let left=x;for(const im of row.pics){const w=row.h*im.width/im.height;g.drawImage(im,left,y,w,row.h);left+=w+gap}y+=row.h+gap}
 }
 function storyPortrait(c,g,images,premium,bg,ink,title,meta,note){
- const scenes={"flower":[[0,0,1200,270],[0,275,1200,525]],"bath":[[710,0,490,203],[0,152,1200,590]],"woods":[[0,0,912,448],[701,443,499,305]],"sky":[[708,0,492,193],[0,336,1200,464]],"howl":[[0,0,1200,398],[0,406,1200,394]],"sea":[[0,0,1200,300],[0,320,1200,480]],"nausicaa":[[0,0,1200,390],[600,487,600,300]],"cat":[[35,0,1115,225],[0,217,1200,583]],"arrietty":[[0,0,750,400],[752,125,448,260]],"porco":[[683,0,517,208],[0,75,1200,540]]};
+ // Source windows for the header, footer and the scenery around the photos.
+ const scenes={
+  flower:[[0,0,910,272],[0,280,1200,392],[414,334,314,466]],
+  bath:[[710,0,490,192],[0,155,1200,428],[734,356,170,444]],
+  woods:[[0,0,1200,446],[650,438,550,225],[906,32,286,410]],
+  sky:[[690,0,510,193],[0,336,1200,422],[765,245,220,500]],
+  howl:[[0,0,1200,398],[0,406,1200,394],[352,265,349,535]],
+  sea:[[0,0,1030,326],[0,332,1200,421],[420,310,170,490]],
+  nausicaa:[[0,0,1200,390],[567,495,633,236],[625,470,500,330]],
+  cat:[[108,0,795,227],[0,218,1200,447],[312,272,315,522]],
+  arrietty:[[0,0,963,391],[682,135,518,212],[903,369,290,422]],
+  porco:[[660,0,540,193],[0,95,1200,435],[871,0,329,300]],
+  forest:[[0,0,1200,218],[0,575,1200,225],[0,218,1200,357]]
+ };
  const W=1080,H=1920,gap=12;
  c.width=W;c.height=H;
  g.fillStyle=bg;g.fillRect(0,0,W,H);
- const theme=$('frame36').value;
- const pair=theme==='forest'?[[0,0,1200,245],[0,566,1200,234]]:scenes[theme];
- function ribbon(bottom){
-  if(!premium||!pair)return 145;
-  const [x,y,w,h]=pair[+bottom],sx=premium.width/1200,sy=premium.height/800;
-  const scale=Math.min(W/(w*sx),315/(h*sy)),dw=w*sx*scale,dh=h*sy*scale;
-  const left=(W-dw)/2,top=bottom?H-dh:0;
-  g.fillStyle='#b39559';
-  g.fillRect(left-3,top-3,dw+6,dh+6);
-  g.drawImage(premium,x*sx,y*sy,w*sx,h*sy,left,top,dw,dh);
-  return dh;
+ const theme=$('frame36').value,scene=premium&&scenes[theme];
+ let upper=205,lower=205;
+ if(scene){
+  const sx=premium.width/1200,sy=premium.height/800;
+  const height=([,,w,h])=>Math.round(W*h*sy/(w*sx));
+  function paint([x,y,w,h],left,top,width,depth){
+   g.drawImage(premium,x*sx,y*sy,w*sx,h*sy,left,top,width,depth);
+  }
+  upper=height(scene[0]);lower=height(scene[1]);
+  const middle=H-upper-lower;
+  paint(scene[2],0,upper-1,W,middle+2);
+  // Continue the original landscape into the margins when a short photo row leaves space.
+  if(theme==='woods')paint([0,0,1200,780],0,0,W,702);
+  else paint(scene[0],0,0,W,upper);
+  paint(scene[1],0,H-lower,W,lower);
  }
- const upper=ribbon(false),lower=ribbon(true);
  const lines=[note,meta].filter(Boolean);
- const start=Math.max(upper+87,292),end=H-Math.max(lower+32+lines.length*44,295),room=end-start;
- g.textAlign='center';g.textBaseline='middle';g.fillStyle=ink;
- g.font='bold 44px serif';g.fillText(title,W/2,start-46,W-88);
- lines.forEach((line,i)=>{
-  g.font=line===note?'34px serif':'30px sans-serif';
-  g.fillText(line,W/2,end+36+i*44,W-88);
- });
+ const start=Math.max(upper+64,300),end=H-Math.max(lower+16+lines.length*40,300),room=end-start;
  // Compare row breaks by usable photo area while keeping smaller photos legible.
  let best,score=-1;
  function pack(start,rows){
@@ -153,13 +163,24 @@ function storyPortrait(c,g,images,premium,bg,ink,title,meta,note){
   }
   for(let end=start+1;end<=images.length;end++){
    const pics=images.slice(start,end);
-   const h=(W-56-gap*(pics.length-1))/pics.reduce((n,p)=>n+p.width/p.height,0);
+   const h=(W-120-gap*(pics.length-1))/pics.reduce((n,p)=>n+p.width/p.height,0);
    pack(end,[...rows,{pics,h}]);
   }
  }
  pack(0,[]);
  const rows=best.rows.map(r=>({...r,h:r.h*best.scale}));
  let y=start+(room-rows.reduce((n,r)=>n+r.h,0)-gap*(rows.length-1))/2;
+ const bottom=start+end-y,cardTop=y-82,cardBottom=bottom+20+lines.length*40;
+ const widest=Math.max(...rows.map(row=>row.pics.reduce((n,p)=>n+row.h*p.width/p.height,0)+gap*(row.pics.length-1)));
+ const edge=Math.min(130,(W-widest)/2-14);
+ g.save();g.shadowColor='#152b2370';g.shadowBlur=20;g.shadowOffsetY=5;
+ g.fillStyle='#fffaf0';g.fillRect(edge,cardTop,W-2*edge,cardBottom-cardTop);g.restore();
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#274335';
+ g.font='bold 42px serif';g.fillText(title,W/2,y-40,W-2*edge-44);
+ lines.forEach((line,i)=>{
+  g.font=line===note?'32px serif':'30px sans-serif';
+  g.fillText(line,W/2,bottom+32+i*40,W-2*edge-44);
+ });
  g.fillStyle='#fffaf0';
  for(const row of rows){
   const w=row.pics.reduce((n,p)=>n+row.h*p.width/p.height,0)+gap*(row.pics.length-1);
